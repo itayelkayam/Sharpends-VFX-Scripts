@@ -1,5 +1,5 @@
 import flvfx as vfx
-from dataclasses import dataclass
+from dataclasses import dataclass, asdict, field
 import copy
 
 script_text = """
@@ -14,35 +14,70 @@ class Interface:
     RATE = "Rate"
     PATTERN = "Pattern"
     ENABLE_PATTERN = "Enable Pattern"
-    PATTERN_RATE = "Pattern Rate"
+    PATTERN_SPEED = "Pattern Speed"
 
 
 @dataclass
-class TimeDiv:
-    key: int
+class NoteLength:
+    name: str
     value: float
 
 
-class TimeDivisions:
-    divisions_dict = {
-        "1/32": TimeDiv(key=0, value=1 / 32),
-        "1/16": TimeDiv(key=1, value=1 / 16),
-        "1/8": TimeDiv(key=2, value=1 / 8),
-        "1/4": TimeDiv(key=3, value=1 / 4),
-        "1/2": TimeDiv(key=4, value=1 / 2),
-        "1 Bar": TimeDiv(key=5, value=1),
-        "2 Bars": TimeDiv(key=6, value=2),
-        "4 Bars": TimeDiv(key=7, value=4),
-    }
-    divisions_list_interface = [div for div in divisions_dict.keys()]
-    divisions_list = [div for div in divisions_dict.values()]
+@dataclass(frozen=True)
+class NoteLengths:
+    WHOLE: NoteLength = field(default_factory=lambda: NoteLength("Bar", 1))
+    HALF: NoteLength = field(default_factory=lambda: NoteLength("1/2", 1 / 2))
+    QUARTER: NoteLength = field(default_factory=lambda: NoteLength("1/4", 1 / 4))
+    EIGHTH: NoteLength = field(default_factory=lambda: NoteLength("1/8", 1 / 8))
+    SIXTEENTH: NoteLength = field(default_factory=lambda: NoteLength("1/16", 1 / 16))
+    THIRTY_SECOND: NoteLength = field(default_factory=lambda: NoteLength("1/32", 1 / 32))
+    SIXTY_FOURTH: NoteLength = field(default_factory=lambda: NoteLength("1/64", 1 / 64))
+
+    WHOLE_DOTTED: NoteLength = field(default_factory=lambda: NoteLength("1.5 Bar", 1.5))
+    HALF_DOTTED: NoteLength = field(default_factory=lambda: NoteLength("1/2.", 1 / 2 * 1.5))
+    QUARTER_DOTTED: NoteLength = field(default_factory=lambda: NoteLength("1/4.", 1 / 4 * 1.5))
+    EIGHTH_DOTTED: NoteLength = field(default_factory=lambda: NoteLength("1/8.", 1 / 8 * 1.5))
+    SIXTEENTH_DOTTED: NoteLength = field(default_factory=lambda: NoteLength("1/16.", 1 / 16 * 1.5))
+    THIRTY_SECOND_DOTTED: NoteLength = field(default_factory=lambda: NoteLength("1/32.", 1 / 32 * 1.5))
+    SIXTY_FOURTH_DOTTED: NoteLength = field(default_factory=lambda: NoteLength("1/64.", 1 / 64 * 1.5))
+
+    WHOLE_TRIPLET: NoteLength = field(default_factory=lambda: NoteLength("Bar t", 2 / 3))
+    HALF_TRIPLET: NoteLength = field(default_factory=lambda: NoteLength("1/2 t", 1 / 2 * 2 / 3))
+    QUARTER_TRIPLET: NoteLength = field(default_factory=lambda: NoteLength("1/4 t", 1 / 4 * 2 / 3))
+    EIGHTH_TRIPLET: NoteLength = field(default_factory=lambda: NoteLength("1/8 t", 1 / 8 * 2 / 3))
+    SIXTEENTH_TRIPLET: NoteLength = field(default_factory=lambda: NoteLength("1/16 t", 1 / 16 * 2 / 3))
+    THIRTY_SECOND_TRIPLET: NoteLength = field(default_factory=lambda: NoteLength("1/32 t", 1 / 32 * 2 / 3))
+    SIXTY_FOURTH_TRIPLET: NoteLength = field(default_factory=lambda: NoteLength("1/64 t", 1 / 64 * 2 / 3))
+
+    @property
+    def list_interface(self):
+        return [value["name"] for value in asdict(self).values()]
+
+    @property
+    def list_values(self):
+        return [value["value"] for value in asdict(self).values()]
+
+    def find_name_by_value(self, value):
+        for item in asdict(self).values():
+            if item["value"] == value:
+                return item["name"]
+        raise ValueError(f"Undefined Length value when finding by name: {value}")
+
+
+PATTERN_TIME_MULTIPLIERS = [("x1/4", 1 / 4), ("x1/3", 1 / 3), ("x1/2", 1 / 2),
+                            ("x1", 1), ("x1.5", 1.5), ("x2", 2), ("x3", 3), ("x4", 4)]
+PATTERN_TIME_MULTIPLIERS_INTERFACE = [text for text, value in PATTERN_TIME_MULTIPLIERS]
+PATTERN_TIME_MULTIPLIERS_VALUES = [value for text, value in PATTERN_TIME_MULTIPLIERS]
+
+R = NoteLengths()
 
 
 class Note:
-    def __init__(self, index: int, length: float, interval: int = 0):
+    def __init__(self, index: int, interval: int = 0):
         self.index = index
-        self.length = length
         self.interval = interval
+        self.length = None
+        self.length_ppq = None
         self.vfx_voice = None
 
     def release(self):
@@ -52,45 +87,78 @@ class Note:
             print(f"Released")
 
     def __str__(self):
-        return f"N{self.index + 1} ({self.length})"
+        return f"N{self.index + 1}({R.find_name_by_value(self.length)})"
 
     def __repr__(self):
-        return f"N{self.index + 1} ({self.length})"
+        return f"N{self.index + 1}({R.find_name_by_value(self.length)})"
+
+
+def N(index: int):
+    return Note(index=index - 1)
 
 
 class Break:
-    def __init__(self, length: float):
-        self.length = length
+    def __init__(self):
+        self.length = None
 
     def __str__(self):
-        return f"Break ({self.length})"
+        return f"B({R.find_name_by_value(self.length)})"
 
     def __repr__(self):
-        return f"Break ({self.length})"
+        return f"B({R.find_name_by_value(self.length)})"
 
 
-def N1(length: float):
-    return Note(index=0, length=length)
+def B():
+    return Break()
 
 
-def N2(length: float):
-    return Note(index=1, length=length)
-
-
-def N3(length: float):
-    return Note(index=2, length=length)
-
-
-def N4(length: float):
-    return Note(index=3, length=length)
-
-
-PATTERNS = [
-    [N1(1 / 8), N2(1 / 8), Break(1 / 8), N2(1 / 8)],
-    [N1(1 / 8), N1(1 / 8), Break(1 / 8), N2(1 / 8)],
-    [N1(1 / 8), N1(1 / 8), N3(1 / 8), N2(1 / 8)],
-    [N2(1 / 8), N2(1 / 8), Break(1 / 8), N3(1 / 8)],
+RHYTHM_PATTERNS: list[list[NoteLength]] = [
+    [R.EIGHTH],
+    [R.EIGHTH, R.EIGHTH, R.QUARTER, R.SIXTEENTH, R.SIXTEENTH],
+    [R.EIGHTH, R.SIXTEENTH, R.SIXTEENTH, R.EIGHTH, R.QUARTER, R.EIGHTH]
 ]
+
+NOTE_PATTERNS: list[list[Note | Break]] = [
+    [N(1), N(2), Break(), N(2)],
+    [N(1), N(1), Break(), N(2)],
+    [N(1), N(1), N(3), N(2)],
+    [N(2), N(2), Break(), N(3)]
+]
+
+
+def build_patterns():
+    def _fill_pattern(pattern: list, deficit: int):
+        filled_pattern = copy.deepcopy(pattern)
+        for i in range(deficit):
+            filled_pattern.append(copy.deepcopy(filled_pattern[i % len(pattern)]))
+        return filled_pattern
+
+    def _add_pattern(np: list[Note | Break], rp: list[NoteLength]):
+        for note, rhythm in zip(np, rp):
+            note.length = rhythm.value
+        patterns.append([note for note in np])
+
+    patterns = []
+    for rp in RHYTHM_PATTERNS:
+        for np in NOTE_PATTERNS:
+            len_rp = len(rp)
+            len_np = len(np)
+            if len_rp == len_np:
+                _add_pattern(np=np, rp=rp)
+            elif len_rp > len_np:
+                notes_deficit = len_rp - len_np
+                filled_notes_pattern = _fill_pattern(pattern=np, deficit=notes_deficit)
+                _add_pattern(np=filled_notes_pattern, rp=rp)
+            elif len_rp < len_np:
+                rhythms_deficit = len_np - len_rp
+                filled_rhythm_pattern = _fill_pattern(pattern=rp, deficit=rhythms_deficit)
+                _add_pattern(np=np, rp=filled_rhythm_pattern)
+            else:
+                raise ValueError("Unexpected scenario")
+    return patterns
+
+
+PATTERNS = build_patterns()
 
 
 class ArpVoice(vfx.Voice):
@@ -98,40 +166,44 @@ class ArpVoice(vfx.Voice):
         self.parent_voice = incoming_voice
         self.copyFrom(self.parent_voice)
 
+
 class ArpWorker:
     def __init__(self, incoming_voice: vfx.Voice):
         self.parent_voice = incoming_voice
         print(f"at ArpVoice Init: {self.parent_voice=}")
         self.time_count = 0
         self.bar_length = vfx.context.PPQ * 4
-        self.steps = vfx.context.form.getInputValue(Interface.STEPS)
         self.interval = vfx.context.form.getInputValue(Interface.INTERVAL)
-        self.rate = TimeDivisions.divisions_list[int(vfx.context.form.getInputValue(Interface.RATE))].value
-        self.pattern_enabled = vfx.context.form.getInputValue(Interface.ENABLE_PATTERN)
-        self.pattern_index = vfx.context.form.getInputValue(Interface.PATTERN)
-        # self.step_length = max(1, int(self.bar_length * self.rate))
+        self.steps = None
+        self.rate = None
         self.step_length = None
-        self.pattern = self._generate_pattern()
         self.current_voice = None
         self.step_index = 0
+        self.pattern = self._generate_pattern()
         self.play_step()
 
     def _generate_pattern(self) -> list[Note | Break]:
-        if self.pattern_enabled:
-            pattern_rate = self.rate = TimeDivisions.divisions_list[int(vfx.context.form.getInputValue(Interface.PATTERN_RATE))].value
-            pattern = copy.deepcopy(PATTERNS[self.pattern_index])
+        is_pattern_enabled = vfx.context.form.getInputValue(Interface.ENABLE_PATTERN)
+        if is_pattern_enabled:
+            self.rate = PATTERN_TIME_MULTIPLIERS_VALUES[int(vfx.context.form.getInputValue(Interface.PATTERN_SPEED))]
+            pattern_index = vfx.context.form.getInputValue(Interface.PATTERN)
+            pattern = copy.deepcopy(PATTERNS[pattern_index])
             self.steps = len(pattern)
             for item in pattern:
                 if isinstance(item, Note):
                     item.interval = item.index * self.interval
-                item.length = self._calc_note_length(multiplier=(item.length / pattern_rate))
+                item.length_ppq = self._calc_note_length(multiplier=(item.length / self.rate))
             print(pattern)
             return pattern
         else:
+            self.rate = R.list_values[int(vfx.context.form.getInputValue(Interface.RATE))]
+            self.steps = vfx.context.form.getInputValue(Interface.STEPS)
             pattern = []
             for step in range(self.steps):
-                pattern.append(Note(index=step + 1, length=self._calc_note_length(multiplier=self.rate),
-                                    interval=step * self.interval))
+                n = Note(index=step + 1, interval=step * self.interval)
+                n.length = self.rate
+                n.length_ppq = self._calc_note_length(multiplier=self.rate)
+                pattern.append(n)
             print(pattern)
             return pattern
 
@@ -144,7 +216,7 @@ class ArpWorker:
             interval = pattern_item.interval
             v = ArpVoice(self.parent_voice)
             v.note += interval
-            v.length = pattern_item.length
+            v.length = pattern_item.length_ppq
             pattern_item.vfx_voice = v
             self.current_voice = pattern_item
             v.trigger()
@@ -157,14 +229,12 @@ class ArpWorker:
         self.time_count = 0
 
     def update(self):
-        self.step_length = self.pattern[self.step_index].length
+        self.step_length = self.pattern[self.step_index].length_ppq
         if self.time_count / self.step_length >= 1 and self.time_count % self.step_length >= 0:
-            # print(f"{self.step_index=}, {self.step_length=}")
             if isinstance(self.current_voice, Note):
                 self.current_voice.release()
             self.step_index = (self.step_index + 1) % self.steps
             self.play_step()
-        # if self.parent_voice.
         self.time_count += 1
 
 
@@ -173,9 +243,7 @@ active_arps: list[ArpWorker] = []
 
 def onTriggerVoice(incomingVoice):
     # Init the new voice immediately with incomingVoice ensures no race condition between incoming voices
-    print(f"Note outside voice just played {incomingVoice=}")
     active_arps.append(ArpWorker(incoming_voice=incomingVoice))
-    print(f"Appended arp voice to {active_arps=}")
 
 
 def onTick():
@@ -184,37 +252,34 @@ def onTick():
 
 
 def onReleaseVoice(incomingVoice):
-    print(f"Note outside voice {incomingVoice=} was released")
     for v in vfx.context.voices:
         if isinstance(v, ArpVoice):
             if v.parent_voice == incomingVoice:
                 v.release()
     for arp in active_arps[:]:
-        print(f"at release voice {arp.parent_voice=}, {incomingVoice}")
         if arp.parent_voice == incomingVoice:
-            print(f"removing {arp=}")
             active_arps.remove(arp)
 
 
 def patterns_to_combobox():
     r_val = []
+    note_patterns_length = len(NOTE_PATTERNS)
+    i = 0
     for pattern in PATTERNS:
-        str_repr = str(PATTERNS.index(pattern) + 1) + ": "
+        str_repr = "R" + str(int(i / note_patterns_length) + 1) + "."
+        str_repr += str(PATTERNS.index(pattern) % note_patterns_length + 1) + ": "
         str_repr += ", ".join([str(item) for item in pattern])
         r_val.append(str_repr)
+        i += 1
     return r_val
 
 
 def createDialog():
     form = vfx.ScriptDialog("Sharpend's Arpeggiator", script_text)
-    form.addInputKnobInt(Interface.STEPS, 1, 1, 8, hint='Arp Steps')
+    form.addInputKnobInt(Interface.STEPS, 1, 1, 9, hint='Arp Steps')
     form.addInputKnobInt(Interface.INTERVAL, 1, 1, 12, hint='Arp Interval')
-    form.addInputCombo(Interface.RATE, TimeDivisions.divisions_list_interface, 2, hint='Rate')
+    form.addInputCombo(Interface.RATE, R.list_interface, 3, hint='Rate')
     form.addInputCombo(Interface.PATTERN, patterns_to_combobox(), 0, hint='Pattern')
-    form.addInputCheckbox(Interface.ENABLE_PATTERN, 0,
-                          hint='Enable Pattern Arpeggio')
-    form.addInputCombo(Interface.PATTERN_RATE, TimeDivisions.divisions_list_interface, 2, hint='Pattern Rate')
-
-
+    form.addInputCheckbox(Interface.ENABLE_PATTERN, 0,hint='Enable Pattern Arpeggio')
+    form.addInputCombo(Interface.PATTERN_SPEED, PATTERN_TIME_MULTIPLIERS_INTERFACE, 3, hint='Pattern Speed')
     return form
-
