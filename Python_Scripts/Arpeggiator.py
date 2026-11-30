@@ -114,15 +114,21 @@ def B():
 
 RHYTHM_PATTERNS: list[list[NoteLength]] = [
     [R.EIGHTH],
-    [R.EIGHTH, R.EIGHTH, R.QUARTER, R.SIXTEENTH, R.SIXTEENTH],
-    [R.EIGHTH, R.SIXTEENTH, R.SIXTEENTH, R.EIGHTH, R.QUARTER, R.EIGHTH]
+    [R.EIGHTH, R.EIGHTH, R.QUARTER, R.SIXTEENTH, R.SIXTEENTH, R.QUARTER, R.EIGHTH],
+    [R.EIGHTH, R.SIXTEENTH, R.SIXTEENTH, R.EIGHTH, R.QUARTER, R.EIGHTH],
+    [R.EIGHTH, R.EIGHTH, R.EIGHTH, R.EIGHTH, R.EIGHTH, R.EIGHTH, R.SIXTEENTH, R.SIXTEENTH, R.EIGHTH],
+    [R.EIGHTH, R.QUARTER_DOTTED, R.SIXTEENTH, R.SIXTEENTH, R.EIGHTH],
+    [R.EIGHTH_TRIPLET]
 ]
 
 NOTE_PATTERNS: list[list[Note | Break]] = [
     [N(1), N(2), Break(), N(2)],
     [N(1), N(1), Break(), N(2)],
     [N(1), N(1), N(3), N(2)],
-    [N(2), N(2), Break(), N(3)]
+    [N(2), N(2), Break(), N(3)],
+    [B(), N(1), B(), N(1)],
+    [B(), N(1), B(), N(2), B(), N(1), N(2), N(1), N(2)],
+    [N(4), N(2), B(), N(1), N(2), N(3)]
 ]
 
 
@@ -133,10 +139,12 @@ def build_patterns():
             filled_pattern.append(copy.deepcopy(filled_pattern[i % len(pattern)]))
         return filled_pattern
 
-    def _add_pattern(np: list[Note | Break], rp: list[NoteLength]):
-        for note, rhythm in zip(np, rp):
+    def _add_pattern(_np: list[Note | Break], _rp: list[NoteLength]):
+        _np = copy.deepcopy(_np)
+        _rp = copy.deepcopy(_rp)
+        for note, rhythm in zip(_np, _rp):
             note.length = rhythm.value
-        patterns.append([note for note in np])
+        patterns.append([note for note in _np])
 
     patterns = []
     for rp in RHYTHM_PATTERNS:
@@ -144,21 +152,47 @@ def build_patterns():
             len_rp = len(rp)
             len_np = len(np)
             if len_rp == len_np:
-                _add_pattern(np=np, rp=rp)
+                _add_pattern(_np=np, _rp=rp)
             elif len_rp > len_np:
                 notes_deficit = len_rp - len_np
                 filled_notes_pattern = _fill_pattern(pattern=np, deficit=notes_deficit)
-                _add_pattern(np=filled_notes_pattern, rp=rp)
+                _add_pattern(_np=filled_notes_pattern, _rp=rp)
             elif len_rp < len_np:
                 rhythms_deficit = len_np - len_rp
                 filled_rhythm_pattern = _fill_pattern(pattern=rp, deficit=rhythms_deficit)
-                _add_pattern(np=np, rp=filled_rhythm_pattern)
+                _add_pattern(_np=np, _rp=filled_rhythm_pattern)
             else:
                 raise ValueError("Unexpected scenario")
     return patterns
 
-
 PATTERNS = build_patterns()
+
+
+
+def detect_repeat_patterns():
+    from collections import Counter
+    def pattern_to_value(pattern):
+        ret = ""
+        for item in pattern:
+            if isinstance(item, Note):
+                ret += (str(item))
+            elif isinstance(item, Break):
+                ret += (str(item))
+            else:
+                raise ValueError(f"Unexpected value: {item}")
+        return ret
+
+    patterns_as_values = [pattern_to_value(pattern) for pattern in PATTERNS]
+    print(patterns_as_values)
+    duplicates = [item for item, count in Counter(patterns_as_values).items() if count > 1]
+    duplicate_indexes = []
+    for d_value in duplicates:
+        duplicate_indexes.append([i for i, val in enumerate(patterns_as_values) if val == d_value])
+    if len(duplicates) > 0:
+        raise ValueError(f"Found duplicates:\n{duplicates}\n"
+                         f"{duplicate_indexes=}")
+
+detect_repeat_patterns()
 
 
 class ArpVoice(vfx.Voice):
