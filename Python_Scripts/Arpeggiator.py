@@ -85,12 +85,11 @@ R = NoteLengths()
 
 
 class Note:
-    def __init__(self, index: int, interval: int = 0):
-        self.index = index
-        self.interval = interval
-        self.length = None
-        self.length_ppq = None
-        self.vfx_voice = None
+    def __init__(self, index: int):
+        self.index: int = index
+        self.length: float | None = None
+        self.length_ppq: int | None = None
+        self.vfx_voice: vfx.Voice | None = None
 
     def release(self):
         if self.vfx_voice is not None:
@@ -111,6 +110,7 @@ def N(index: int):
 class Break:
     def __init__(self):
         self.length = None
+        self.length_ppq = None
 
     def __str__(self):
         return f"B({R.find_name_by_value(self.length)})"
@@ -156,6 +156,7 @@ def build_patterns():
     """Builder function for PATTERNS.
     Iterate over Note & Rhythm Pattern lists and combine each entry in each one into a new pattern.
     In case Note/Rhythm Pattern don't have the same length, loop the shorter list until it reaches longer list's length."""
+
     def _fill_pattern(pattern: list, deficit: int):
         filled_pattern = copy.deepcopy(pattern)
         for i in range(deficit):
@@ -191,9 +192,11 @@ def build_patterns():
 
 PATTERNS = build_patterns()
 
+
 def detect_duplicate_patterns():
     """Detect duplicate patterns to ensure PATTERNS list has no duplicates.
     Fail if duplicate patterns are detected"""
+
     def pattern_to_value(pattern):
         ret = ""
         for item in pattern:
@@ -215,7 +218,6 @@ def detect_duplicate_patterns():
                          f"{duplicate_indexes=}")
 
 
-
 class ArpVoice(vfx.Voice):
     def __init__(self, incoming_voice: vfx.Voice):
         self.parent_voice = incoming_voice
@@ -226,7 +228,8 @@ class ArpWorker:
     def __init__(self, incoming_voice: vfx.Voice):
         self.parent_voice: vfx.Voice = incoming_voice
         self.time_count: int = 0
-        self.interval: int = vfx.context.form.getInputValue(Interface.INTERVAL)
+        self.is_pattern_enabled: bool = vfx.context.form.getInputValue(Interface.ENABLE_PATTERN)
+        self.pattern_index = vfx.context.form.getInputValue(Interface.PATTERN)
         self.steps: int | None = None
         self.rate: float | None = None
         self.step_length: int | None = None
@@ -239,27 +242,29 @@ class ArpWorker:
     def bar_length(self):
         return vfx.context.PPQ * 4
 
+    @property
+    def interval(self):
+        return vfx.context.form.getInputValue(Interface.INTERVAL)
+
     def _generate_pattern(self) -> list[Note | Break]:
         """Generate Arp pattern, for both Pattern mode & Arpeggiator mode."""
-        is_pattern_enabled = vfx.context.form.getInputValue(Interface.ENABLE_PATTERN)
-        if is_pattern_enabled:
-            #Built-in Pattern Generation
+        self.is_pattern_enabled = vfx.context.form.getInputValue(Interface.ENABLE_PATTERN)
+        if self.is_pattern_enabled:
+            # Built-in Pattern Generation
             self.rate = PATTERN_TIME_MULTIPLIERS_VALUES[int(vfx.context.form.getInputValue(Interface.PATTERN_SPEED))]
-            pattern_index = vfx.context.form.getInputValue(Interface.PATTERN)
-            pattern = copy.deepcopy(PATTERNS[pattern_index])
+            self.pattern_index = vfx.context.form.getInputValue(Interface.PATTERN)
+            pattern = copy.deepcopy(PATTERNS[self.pattern_index])
             self.steps = len(pattern)
             for item in pattern:
-                if isinstance(item, Note):
-                    item.interval = item.index * self.interval
                 item.length_ppq = self._calc_note_length(multiplier=(item.length / self.rate))
             return pattern
         else:
-            #Arpeggiator Pattern Generation
+            # Arpeggiator Pattern Generation
             self.rate = R.list_values[int(vfx.context.form.getInputValue(Interface.RATE))]
             self.steps = vfx.context.form.getInputValue(Interface.STEPS)
             pattern = []
             for step in range(self.steps):
-                n = Note(index=step + 1, interval=step * self.interval)
+                n = Note(index=step)
                 n.length = self.rate
                 n.length_ppq = self._calc_note_length(multiplier=self.rate)
                 pattern.append(n)
@@ -268,13 +273,47 @@ class ArpWorker:
     def _calc_note_length(self, multiplier: float):
         return max(1, int(self.bar_length * multiplier))
 
+    def _is_pattern_switch(self) -> bool:
+        """Detect whether VFX Script params switched mid-note to allow smooth updating of Arp.
+        Returns:
+            bool: Whether pattern switch was detected
+        """
+        new_is_pattern_enabled = vfx.context.form.getInputValue(Interface.ENABLE_PATTERN)
+        if self.is_pattern_enabled != new_is_pattern_enabled:
+            #Pattern checkbox switched state
+            return True
+        else:
+            if self.is_pattern_enabled:
+                #In case pattern is enabled, check pattern speed and pattern index for changes.
+                new_pattern_speed = PATTERN_TIME_MULTIPLIERS_VALUES[int(vfx.context.form.getInputValue(Interface.PATTERN_SPEED))]
+                new_pattern_index = vfx.context.form.getInputValue(Interface.PATTERN)
+                if new_pattern_speed != self.rate or new_pattern_index != self.pattern_index:
+                    #Pattern speed or index switched state
+                    return True
+            else:
+                #Only check Arpeggiator mode rate & steps if Pattern is disabled
+                new_rate = R.list_values[int(vfx.context.form.getInputValue(Interface.RATE))]
+                new_steps = vfx.context.form.getInputValue(Interface.STEPS)
+                if new_rate != self.rate or new_steps != self.steps:
+                    #Arepggiator Rate or Steps switched state
+                    return True
+        return False
+
+    def _on_pattern_switch(self):
+        """Checks whether pattern switch was detected.
+        when pattern switch detected, regenerate pattern again and resolve step_index based on new pattern.
+        """
+        if self._is_pattern_switch():
+            self.pattern = self._generate_pattern()
+            self.step_index = self.step_index % self.steps
+
     def play_step(self):
         """Update current step with new step & play that step.
         Reset count for next step sequencing."""
         pattern_item = self.pattern[self.step_index]
         if isinstance(pattern_item, Note):
             v = ArpVoice(self.parent_voice)
-            v.note += pattern_item.interval
+            v.note += pattern_item.index * self.interval
             v.length = pattern_item.length_ppq
             pattern_item.vfx_voice = v
             self.current_voice = pattern_item
@@ -288,8 +327,10 @@ class ArpWorker:
     def update(self):
         """Call this function inside onTick to check whether time to play next note in pattern has arrived.
         Increment time_count for next step sequencing."""
-        self.step_length = self.pattern[self.step_index].length_ppq
+        # self.step_length = self.pattern[self.step_index].length_ppq
+        self.step_length = self.current_voice.length_ppq
         if self.time_count / self.step_length >= 1 and self.time_count % self.step_length >= 0:
+            self._on_pattern_switch()
             if isinstance(self.current_voice, Note):
                 self.current_voice.release()
             self.step_index = (self.step_index + 1) % self.steps
