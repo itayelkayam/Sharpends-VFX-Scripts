@@ -2,6 +2,8 @@ import flvfx as vfx
 from dataclasses import dataclass, asdict, field
 import copy
 from collections import Counter
+from abc import ABC, abstractmethod
+import random
 
 
 @dataclass
@@ -12,6 +14,7 @@ class Interface:
     PATTERN = "Pattern"
     ENABLE_PATTERN = "Enable Pattern"
     PATTERN_SPEED = "Pattern Speed"
+    ARP_DIRECTION = "Arp Direction"
 
 
 script_text = f"""Sharpend's Arpeggiator
@@ -218,6 +221,105 @@ def detect_duplicate_patterns():
                          f"{duplicate_indexes=}")
 
 
+class ArpDirection(ABC):
+    def __init__(self, name: str):
+        self.name: str = name
+
+    @abstractmethod
+    def transform_pattern(self, pattern: list[Note | Break]):
+        pass
+
+
+class DirUp(ArpDirection):
+    def __init__(self):
+        super().__init__(name='Up')
+
+    def transform_pattern(self, pattern: list[Note | Break]):
+        return pattern
+
+
+class DirDown(ArpDirection):
+    def __init__(self):
+        super().__init__(name='Down')
+
+    def transform_pattern(self, pattern: list[Note | Break]):
+        return list(reversed(pattern))
+
+
+class DirUpPlusDown(ArpDirection):
+    def __init__(self):
+        super().__init__(name='Up+Down')
+
+    def transform_pattern(self, pattern: list[Note | Break]):
+        down_part = list(reversed(copy.deepcopy(pattern)))
+        return pattern + down_part
+
+
+class DirUpDown(ArpDirection):
+    def __init__(self):
+        super().__init__(name='Up|Down')
+
+    def transform_pattern(self, pattern: list[Note | Break]):
+        down_part = list(reversed(copy.deepcopy(pattern)))
+        down_part.pop(0)
+        down_part.pop(-1)
+        return pattern + down_part
+
+
+class DirDownPlusUp(ArpDirection):
+    def __init__(self):
+        super().__init__(name='Down+Up')
+
+    def transform_pattern(self, pattern: list[Note | Break]):
+        down_part = list(reversed(copy.deepcopy(pattern)))
+        return down_part + pattern
+
+
+class DirDownUp(ArpDirection):
+    def __init__(self):
+        super().__init__(name='Down|Up')
+
+    def transform_pattern(self, pattern: list[Note | Break]):
+        down_part = list(reversed(copy.deepcopy(pattern)))
+        up_part = copy.deepcopy(pattern)
+        up_part.pop(0)
+        up_part.pop(-1)
+        return down_part + up_part
+
+
+class DirRandom(ArpDirection):
+    def __init__(self):
+        super().__init__(name='Random')
+
+    def transform_pattern(self, pattern: list[Note | Break]):
+        shuffled_pattern = copy.deepcopy(pattern)
+        random.shuffle(shuffled_pattern)
+        return shuffled_pattern
+
+
+@dataclass
+class ArpDirections:
+    UP: str = field(default_factory=lambda: DirUp())
+    DOWN: str = field(default_factory=lambda: DirDown())
+    UP_DOWN: str = field(default_factory=lambda: DirUpDown())
+    UP_PLUS_DOWN: str = field(default_factory=lambda: DirUpPlusDown())
+    DOWN_UP: str = field(default_factory=lambda: DirDownUp())
+    DOWN_PLUS_UP: str = field(default_factory=lambda: DirDownPlusUp())
+    RANDOM: str = field(default_factory=lambda: DirRandom())
+
+    @property
+    def list_values(self):
+        return [value.name for value in asdict(self).values()]
+
+    def transform_pattern_by_direction(self, direction_index: int, pattern: list[Note | Break]):
+        direction_list: list[ArpDirection] = [value for value in asdict(self).values()]
+        direction_obj = direction_list[direction_index]
+        print(f"{direction_obj=}")
+        ret_pattern = direction_obj.transform_pattern(pattern=pattern)
+        print(f"returning:\n{pattern=}\n{ret_pattern=}")
+        return ret_pattern
+
+
 class ArpVoice(vfx.Voice):
     def __init__(self, incoming_voice: vfx.Voice):
         self.parent_voice = incoming_voice
@@ -230,6 +332,8 @@ class ArpWorker:
         self.time_count: int = 0
         self.is_pattern_enabled: bool = vfx.context.form.getInputValue(Interface.ENABLE_PATTERN)
         self.pattern_index = vfx.context.form.getInputValue(Interface.PATTERN)
+        self.arp_direction = vfx.context.form.getInputValue(Interface.ARP_DIRECTION)
+        self.interface_steps: int | None = None
         self.steps: int | None = None
         self.rate: float | None = None
         self.step_length: int | None = None
@@ -247,6 +351,7 @@ class ArpWorker:
         return vfx.context.form.getInputValue(Interface.INTERVAL)
 
     def _generate_pattern(self) -> list[Note | Break]:
+        print(f"Inside _generate_pattern with class {self}")
         """Generate Arp pattern, for both Pattern mode & Arpeggiator mode."""
         self.is_pattern_enabled = vfx.context.form.getInputValue(Interface.ENABLE_PATTERN)
         if self.is_pattern_enabled:
@@ -254,21 +359,24 @@ class ArpWorker:
             self.rate = PATTERN_TIME_MULTIPLIERS_VALUES[int(vfx.context.form.getInputValue(Interface.PATTERN_SPEED))]
             self.pattern_index = vfx.context.form.getInputValue(Interface.PATTERN)
             pattern = copy.deepcopy(PATTERNS[self.pattern_index])
-            self.steps = len(pattern)
             for item in pattern:
                 item.length_ppq = self._calc_note_length(multiplier=(item.length / self.rate))
-            return pattern
         else:
             # Arpeggiator Pattern Generation
             self.rate = R.list_values[int(vfx.context.form.getInputValue(Interface.RATE))]
-            self.steps = vfx.context.form.getInputValue(Interface.STEPS)
+            self.interface_steps = vfx.context.form.getInputValue(Interface.STEPS)
             pattern = []
-            for step in range(self.steps):
+            for step in range(self.interface_steps):
                 n = Note(index=step)
                 n.length = self.rate
                 n.length_ppq = self._calc_note_length(multiplier=self.rate)
                 pattern.append(n)
-            return pattern
+
+        self.arp_direction = vfx.context.form.getInputValue(Interface.ARP_DIRECTION)
+        direction_modified_pattern = ArpDirections().transform_pattern_by_direction(direction_index=self.arp_direction,
+                                                                                    pattern=pattern)
+        self.steps = len(direction_modified_pattern)
+        return direction_modified_pattern
 
     def _calc_note_length(self, multiplier: float):
         return max(1, int(self.bar_length * multiplier))
@@ -279,23 +387,27 @@ class ArpWorker:
             bool: Whether pattern switch was detected
         """
         new_is_pattern_enabled = vfx.context.form.getInputValue(Interface.ENABLE_PATTERN)
+        new_arp_direction = vfx.context.form.getInputValue(Interface.ARP_DIRECTION)
+        if self.arp_direction != new_arp_direction:
+            return True
         if self.is_pattern_enabled != new_is_pattern_enabled:
-            #Pattern checkbox switched state
+            # Pattern checkbox switched state
             return True
         else:
             if self.is_pattern_enabled:
-                #In case pattern is enabled, check pattern speed and pattern index for changes.
-                new_pattern_speed = PATTERN_TIME_MULTIPLIERS_VALUES[int(vfx.context.form.getInputValue(Interface.PATTERN_SPEED))]
+                # In case pattern is enabled, check pattern speed and pattern index for changes.
+                new_pattern_speed = PATTERN_TIME_MULTIPLIERS_VALUES[
+                    int(vfx.context.form.getInputValue(Interface.PATTERN_SPEED))]
                 new_pattern_index = vfx.context.form.getInputValue(Interface.PATTERN)
                 if new_pattern_speed != self.rate or new_pattern_index != self.pattern_index:
-                    #Pattern speed or index switched state
+                    # Pattern speed or index switched state
                     return True
             else:
-                #Only check Arpeggiator mode rate & steps if Pattern is disabled
+                # Only check Arpeggiator mode rate & steps if Pattern is disabled
                 new_rate = R.list_values[int(vfx.context.form.getInputValue(Interface.RATE))]
                 new_steps = vfx.context.form.getInputValue(Interface.STEPS)
-                if new_rate != self.rate or new_steps != self.steps:
-                    #Arepggiator Rate or Steps switched state
+                if new_rate != self.rate or new_steps != self.interface_steps:
+                    # Arepggiator Rate or Steps switched state
                     return True
         return False
 
@@ -378,9 +490,10 @@ def createDialog():
     detect_duplicate_patterns()
     form = vfx.ScriptDialog("Sharpend's Arpeggiator", script_text)
     form.addInputKnobInt(Interface.STEPS, 1, 1, 9, hint='Arp Steps')
-    form.addInputKnobInt(Interface.INTERVAL, 1, 1, 12, hint='Arp Interval')
+    form.addInputKnobInt(Interface.INTERVAL, 1, -12, 12, hint='Arp Interval')
     form.addInputCombo(Interface.RATE, R.list_interface, 7, hint='Rate')
     form.addInputCombo(Interface.PATTERN, patterns_to_combobox(), 0, hint='Pattern')
     form.addInputCheckbox(Interface.ENABLE_PATTERN, 0, hint='Enable Pattern Arpeggio')
     form.addInputCombo(Interface.PATTERN_SPEED, PATTERN_TIME_MULTIPLIERS_INTERFACE, 3, hint='Pattern Speed')
+    form.addInputCombo(Interface.ARP_DIRECTION, ArpDirections().list_values, 0, hint='Arp Direction')
     return form
