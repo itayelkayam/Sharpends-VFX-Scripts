@@ -49,14 +49,18 @@ class Interface:
 
 script_text = f"""Sharpend's Sequencer
 A simple Sequence Generator for single notes.
-----------------------------
+-----------{GeneralGroup.NAME}-----------
 {GeneralGroup.INTERVAL}: Interval between steps.
+{GeneralGroup.ARP_DIRECTION}: Playing direction of the sequence.
 {GeneralGroup.ENABLE_PATTERN}: ON/OFF - Pattern/Steps Mode.
-{PatternGroup.NOTE_PATTERN}: In Pattern Mode - Select the note pattern, which is a sequence of notes played in loop.
-{PatternGroup.RHYTHM_PATTERN}: In Pattern Mode - Select the rhythm pattern, which is a sequence of rhythms played in loop.
-{PatternGroup.PATTERN_SPEED}: In Pattern Mode - Speed Multiplier of Pattern playing.
-{StepsGroup.STEPS}: In Steps Mode - Amount of steps the sequencer will generate before repeating.
-{StepsGroup.RATE}: In Steps Mode - Note Length for each step in the sequence.
+-----------{StepsGroup.NAME}-----------
+{StepsGroup.STEPS}: Amount of steps the sequencer will generate before repeating.
+{StepsGroup.RATE}: Note Length for each step in the sequence.
+-----------{PatternGroup.NAME}-----------
+{PatternGroup.NOTE_PATTERN}: Select the note pattern, which is a sequence of notes played in loop.
+{PatternGroup.RHYTHM_PATTERN}: Select the rhythm pattern, which is a sequence of rhythms played in loop.
+{PatternGroup.PATTERN_SPEED}: Speed Multiplier of Pattern playing.
+
 """
 
 
