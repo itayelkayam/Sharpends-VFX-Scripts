@@ -5,11 +5,22 @@ Welcome!
 This is a repo for the Python Scripts I made for FL Studio's VFX Script Plugin.
 
 ## Quick Start
-For Quick musical use in FL Studio, go to Presets/VFX_Script and download the .fst files there.<br>
-Double click on the .fst file or drag it into FL Studio inside Patcher (Generator) to load.<br>
-Connect the MIDI Output (Green Dot) from the script to your favorite generator and start playing!
+For Quick musical use in FL Studio:
+1. Click on "<> Code" tab in github repo page.<br>
+2. Inside the "<> Code" dropdown menu, Click on "Download ZIP".<br>
+3. Extract the .zip archive on your computer.<br>
+4. Inside extracted .zip archive, copy "sharpends_vfx_scripts_library" directory into FL Studio User Data Folder at:
+"\<FL Studio User Data Folder\>\VFX Script\Python\"<br>
+Example: "C:\Users\my_user\Documents\Image-Line\VFX Script\Python\sharpends_vfx_scripts_library"<br>
+See more about FL User Data Folder: https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/envsettings_files.htm#userdata <br>
+FL Studio 26.1 Beta 2 (2026/04/09) 21719: VFX Script: allow importing files from \[User Data Folder\] > VFX Script > Python <br>
+https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/WhatsNew.htm <br>
+5. Inside extracted .zip archive, go to "Presets\VFX_Script".<br>
+6. Double click on the .fst file or drag it into FL Studio inside Patcher (Generator) to load.<br>
+7. Connect the MIDI Output (Green Dot) from the script to your favorite generator and start playing!<br>
 
-For Coding purposes - you can access the python code directly from Python_Scripts/ dir.
+For Coding purposes - you can access the python code directly from Python_Scripts/ dir.<br>
+Additional modules are located at sharpends_vfx_scripts_library/ dir.<br>
 
 You can watch a breakdown of what these scripts can do on my youtube: https://youtu.be/GXzUiVu9CAM
 
@@ -32,3 +43,10 @@ Harp is a Crescendo-like simulation, achieved by playing fast notes that progres
 Harp can create upwards & downwards Crescendos & quantize them to scale.<br>
 Crescendo time & behavior can be controlled by the Time section, and be polyphony safe for lower CPU & voice usage.<br>
 Harp Walkthrough: https://youtu.be/x0T-aMf9n0k <br>
+
+## Sequencer
+Sequencer is a sequence generator that expands a single note into sequenced patterns.<br>
+Sequencer can work in 2 modes - Steps & Pattern mode.<br>
+Steps mode automatically generates 1 step after the other, with no repeating notes in the sequence.<br>
+Pattern mode uses handwritten patterns to create sequences that can have repeating notes, and breaks(silence).<br>
+Sequencer Walkthrough: https://youtu.be/vOiHz_tuHOY <br>
