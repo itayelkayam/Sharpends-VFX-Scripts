@@ -51,9 +51,9 @@ class DirUpDown(ArpDirection):
     def transform_pattern(self, pattern: list[Note | Break]):
         down_part = list(reversed(copy.deepcopy(pattern)))
         down_part.pop(0)
-        down_part.pop(-1)
+        if len(down_part) > 1:
+            down_part.pop(-1)
         return pattern + down_part
-
 
 class DirDownPlusUp(ArpDirection):
     """Arp Direction Down+Up: Iterate pattern from finish to start, then from start to finish (inclusive)"""
@@ -74,7 +74,8 @@ class DirDownUp(ArpDirection):
         down_part = list(reversed(copy.deepcopy(pattern)))
         up_part = copy.deepcopy(pattern)
         up_part.pop(0)
-        up_part.pop(-1)
+        if len(up_part) > 1:
+            up_part.pop(-1)
         return down_part + up_part
 
 
