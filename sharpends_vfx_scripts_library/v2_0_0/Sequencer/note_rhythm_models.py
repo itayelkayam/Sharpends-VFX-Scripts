@@ -1,5 +1,5 @@
 import flvfx as vfx
-from sharpends_vfx_scripts_library.common.note_lengths import NoteLengths
+from sharpends_vfx_scripts_library.v2_0_0.common.note_lengths import NoteLengths
 
 
 R = NoteLengths()

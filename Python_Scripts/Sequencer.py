@@ -2,14 +2,14 @@ import flvfx as vfx
 from dataclasses import dataclass
 import copy
 
-from sharpends_vfx_scripts_library.Sequencer.pattern_presets import RHYTHM_PATTERNS, NOTE_PATTERNS
-from sharpends_vfx_scripts_library.Sequencer.note_rhythm_models import R, Note, Break, \
+from sharpends_vfx_scripts_library.v2_0_0.Sequencer.pattern_presets import RHYTHM_PATTERNS, NOTE_PATTERNS
+from sharpends_vfx_scripts_library.v2_0_0.Sequencer.note_rhythm_models import R, Note, Break, \
     PATTERN_TIME_MULTIPLIERS_INTERFACE, PATTERN_TIME_MULTIPLIERS_VALUES
-from sharpends_vfx_scripts_library.Sequencer.utilities import combine_notes_and_rhythm_into_pattern, \
+from sharpends_vfx_scripts_library.v2_0_0.Sequencer.utilities import combine_notes_and_rhythm_into_pattern, \
     patterns_list_to_combobox
-from sharpends_vfx_scripts_library.Sequencer.validate_patterns_are_unique import detect_duplicate_patterns
-from sharpends_vfx_scripts_library.Sequencer.arp_directions import ArpDirections
-from sharpends_vfx_scripts_library.common.common_utils import get_group_controller
+from sharpends_vfx_scripts_library.v2_0_0.Sequencer.validate_patterns_are_unique import detect_duplicate_patterns
+from sharpends_vfx_scripts_library.v2_0_0.Sequencer.arp_directions import ArpDirections
+from sharpends_vfx_scripts_library.v2_0_0.common.common_utils import get_group_controller
 
 
 @dataclass(frozen=True)
@@ -47,7 +47,7 @@ class Interface:
     GROUPS: Groups = Groups()
 
 
-script_text = f"""Sharpend's Sequencer
+script_text = f"""Sharpend's Sequencer v2.0.0
 A simple Sequence Generator for single notes.
 -----------{GeneralGroup.NAME}-----------
 {GeneralGroup.INTERVAL}: Interval between steps.

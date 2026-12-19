@@ -1,5 +1,5 @@
 from .note_rhythm_models import Note, Break
-from sharpends_vfx_scripts_library.common.note_lengths import NoteLength
+from sharpends_vfx_scripts_library.v2_0_0.common.note_lengths import NoteLength
 import copy
 
 
